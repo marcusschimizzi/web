@@ -3,7 +3,6 @@ import '@/styles/global.css';
 import SEOHead from '@/components/SEOHead.astro';
 import { ClientRouter } from 'astro:transitions';
 import { features } from '@/config';
-import HolidayDecor from '@/components/HolidayDecor.astro';
 
 interface Props {
     title: string;
@@ -52,6 +51,5 @@ const { title, description, image, url, type, publishedTime, tags, technologies,
       </head>
     <body class="bg-paper text-ink font-sans min-h-screen">
         <slot />
-        <HolidayDecor />
     </body>
 </html>
