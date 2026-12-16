@@ -50,7 +50,11 @@ const { title, description, image, url, type, publishedTime, tags, technologies,
          <ClientRouter />
          <script is:inline define:vars={{ holidayConfig: holiday }}>
              (function () {
-                 if (!holidayConfig || !holidayConfig.enabled) return;
+                 var root = document.documentElement;
+                 if (!holidayConfig || !holidayConfig.enabled) {
+                     root.classList.remove('holiday-season', 'holiday-active');
+                     return;
+                 }
                  var params = new URLSearchParams(window.location.search);
                  var param = (params.get('holiday') || '').toLowerCase();
                  var now = new Date();
@@ -59,17 +63,19 @@ const { title, description, image, url, type, publishedTime, tags, technologies,
                  var end = holidayConfig.endMonth * 100 + holidayConfig.endDay;
                  var inWindow = start <= end ? (cur >= start && cur <= end) : (cur >= start || cur <= end);
                  var inSeason = inWindow || param === 'on' || param === '1' || param === 'true';
-                 if (!inSeason) return;
-                 var active = true;
-                 if (param === 'off' || param === '0' || param === 'false') {
-                     active = false;
-                 } else if (param !== 'on' && param !== '1' && param !== 'true') {
-                     try {
-                         active = window.localStorage.getItem('holiday-effects') !== 'off';
-                     } catch (e) {}
+                 var active = false;
+                 if (inSeason) {
+                     active = true;
+                     if (param === 'off' || param === '0' || param === 'false') {
+                         active = false;
+                     } else if (param !== 'on' && param !== '1' && param !== 'true') {
+                         try {
+                             active = window.localStorage.getItem('holiday-effects') !== 'off';
+                         } catch (e) {}
+                     }
                  }
-                 document.documentElement.classList.add('holiday-season');
-                 if (active) document.documentElement.classList.add('holiday-active');
+                 root.classList.toggle('holiday-season', inSeason);
+                 root.classList.toggle('holiday-active', active);
              })();
          </script>
          <script src="https://cdn.usefathom.com/script.js" data-site="FOJEAWOJ" data-spa="auto" defer></script>

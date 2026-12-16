@@ -857,15 +857,10 @@
             root.classList.toggle('holiday-active', state.active);
         }
 
-        function syncEffects() {
+        function syncEffects(notify = true) {
             syncRootClasses();
 
-            if (!state.inSeason) {
-                snow?.stop();
-                return;
-            }
-
-            if (state.active) {
+            if (state.inSeason && state.active) {
                 if (lightsEl && (lightsEl.childElementCount === 0 || Math.abs(window.innerWidth - lightsRenderedWidth) > 24)) {
                     buildLightsSvg(lightsEl);
                     lightsRenderedWidth = window.innerWidth;
@@ -880,7 +875,9 @@
                 snow?.stop();
             }
 
-            window.dispatchEvent(new CustomEvent('holiday:change', { detail: { ...state } }));
+            if (notify) {
+                window.dispatchEvent(new CustomEvent('holiday:change', { detail: { ...state } }));
+            }
         }
 
         syncEffects();
@@ -893,11 +890,14 @@
             } catch {
                 // Ignore storage errors
             }
-            syncEffects();
+            syncEffects(true);
         });
 
         document.addEventListener('astro:after-swap', () => {
-            syncRootClasses();
+            const nextState = resolveHolidayState();
+            const changed = nextState.inSeason !== state.inSeason || nextState.active !== state.active;
+            state = nextState;
+            syncEffects(changed);
         });
 
         document.addEventListener('visibilitychange', () => {
