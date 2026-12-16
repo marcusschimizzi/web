@@ -73,6 +73,10 @@ const currentYear = new Date().getFullYear();
         max-width: 1440px;
         margin: 0 auto;
         padding: 4rem clamp(1.25rem, 3vw, 3rem) 3rem;
+        transition: padding-bottom 0.35s ease;
+    }
+    :global(html.holiday-active) .footer-inner {
+        padding-bottom: 4.75rem;
     }
 
     .footer-top {

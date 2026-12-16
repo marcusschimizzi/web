@@ -1,8 +1,9 @@
 ---
 import '@/styles/global.css';
 import SEOHead from '@/components/SEOHead.astro';
+import HolidayEffects from '@/components/HolidayEffects.astro';
 import { ClientRouter } from 'astro:transitions';
-import { features } from '@/config';
+import { features, holiday } from '@/config';
 
 interface Props {
     title: string;
@@ -47,9 +48,34 @@ const { title, description, image, url, type, publishedTime, tags, technologies,
          {features.blog && <link rel="alternate" type="application/rss+xml" title="Marcus Schimizzi's Blog" href="/rss.xml" />}
          <link rel="sitemap" href="/sitemap-index.xml" />
          <ClientRouter />
+         <script is:inline define:vars={{ holidayConfig: holiday }}>
+             (function () {
+                 if (!holidayConfig || !holidayConfig.enabled) return;
+                 var params = new URLSearchParams(window.location.search);
+                 var param = (params.get('holiday') || '').toLowerCase();
+                 var now = new Date();
+                 var cur = (now.getMonth() + 1) * 100 + now.getDate();
+                 var start = holidayConfig.startMonth * 100 + holidayConfig.startDay;
+                 var end = holidayConfig.endMonth * 100 + holidayConfig.endDay;
+                 var inWindow = start <= end ? (cur >= start && cur <= end) : (cur >= start || cur <= end);
+                 var inSeason = inWindow || param === 'on' || param === '1' || param === 'true';
+                 if (!inSeason) return;
+                 var active = true;
+                 if (param === 'off' || param === '0' || param === 'false') {
+                     active = false;
+                 } else if (param !== 'on' && param !== '1' && param !== 'true') {
+                     try {
+                         active = window.localStorage.getItem('holiday-effects') !== 'off';
+                     } catch (e) {}
+                 }
+                 document.documentElement.classList.add('holiday-season');
+                 if (active) document.documentElement.classList.add('holiday-active');
+             })();
+         </script>
          <script src="https://cdn.usefathom.com/script.js" data-site="FOJEAWOJ" data-spa="auto" defer></script>
       </head>
     <body class="bg-paper text-ink font-sans min-h-screen">
+        <HolidayEffects />
         <slot />
     </body>
 </html>
