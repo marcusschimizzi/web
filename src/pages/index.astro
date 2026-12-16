@@ -39,7 +39,7 @@ const latestPostDate = latestPost?.data.pubDate.toLocaleDateString('en-US', {
                     <span class="line"><span>Software</span></span>
                     <span class="line"><span>engineer</span></span>
                     <span class="line"><span>building</span></span>
-                    <span class="line"><span><em id="rotor" data-words="creative,delightful,useful,considered,reliable,thoughtful,durable">reliable</em> things.</span></span>
+                    <span class="line"><span><em id="rotor" data-words="creative,delightful,useful,considered,reliable,thoughtful,durable" data-holiday-words="festive,merry,cozy,jolly">reliable</em> things.</span></span>
                 </h1>
 
                 <Epithets />
@@ -139,7 +139,9 @@ const latestPostDate = latestPost?.data.pubDate.toLocaleDateString('en-US', {
     function pickRotorWord() {
         const el = document.getElementById('rotor');
         if (!el) return;
-        const words = (el.dataset.words || '').split(',').map(w => w.trim()).filter(Boolean);
+        const holidayOn = document.documentElement.classList.contains('holiday-active');
+        const source = holidayOn && el.dataset.holidayWords ? el.dataset.holidayWords : (el.dataset.words || '');
+        const words = source.split(',').map(w => w.trim()).filter(Boolean);
         if (words.length < 2) return;
         const word = words[Math.floor(Math.random() * words.length)];
         el.textContent = word;
@@ -148,6 +150,7 @@ const latestPostDate = latestPost?.data.pubDate.toLocaleDateString('en-US', {
 
     pickRotorWord();
     document.addEventListener('astro:page-load', pickRotorWord);
+    window.addEventListener('holiday:change', pickRotorWord);
 </script>
 
 <style>

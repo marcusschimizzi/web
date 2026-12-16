@@ -315,6 +315,16 @@
         alpha: number;
         life: number;
         maxLife: number;
+        gold?: boolean;
+    }
+
+    interface Snowball {
+        sx: number;
+        sy: number;
+        tx: number;
+        ty: number;
+        t: number;
+        duration: number;
     }
 
     class SnowRenderer {
@@ -322,6 +332,7 @@
         private ctx: CanvasRenderingContext2D;
         private flakes: Flake[] = [];
         private puffs: PuffParticle[] = [];
+        private snowballs: Snowball[] = [];
         private width = 0;
         private height = 0;
         private rafId: number | null = null;
@@ -342,6 +353,7 @@
             this.ctx = ctx;
             this.resize();
             window.addEventListener('mousemove', this.handleMouseMove, { passive: true });
+            document.addEventListener('click', this.handleClick);
         }
 
         private buildPileCap(binCount: number) {
@@ -488,6 +500,46 @@
 
             this.lastMouseX = x;
         };
+
+        private handleClick = (e: MouseEvent) => {
+            if (!this.running) return;
+            if (document.body.classList.contains('menu-open')) return;
+            const target = e.target as Element | null;
+            if (!target) return;
+            if (target.closest('a, button, input, textarea, select, label, summary, nav')) return;
+            if (window.getSelection()?.toString()) return;
+
+            const sx = this.width * 0.5 + (e.clientX - this.width * 0.5) * 0.35;
+            const sy = this.height + 10;
+            this.snowballs.push({
+                sx,
+                sy,
+                tx: e.clientX,
+                ty: e.clientY,
+                t: 0,
+                duration: 0.36,
+            });
+        };
+
+        private spawnSnowballSplat(x: number, y: number) {
+            const count = 14;
+            for (let i = 0; i < count; i++) {
+                if (this.puffs.length >= 90) break;
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+                const speed = 28 + Math.random() * 92;
+                this.puffs.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 18,
+                    radius: 1.2 + Math.random() * 2.1,
+                    alpha: 0.72 + Math.random() * 0.22,
+                    life: 0,
+                    maxLife: 0.45 + Math.random() * 0.45,
+                    gold: Math.random() < 0.2,
+                });
+            }
+        }
 
         private drawCrystalFlake(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number, color: string) {
             ctx.save();
@@ -679,6 +731,7 @@
                 this.rafId = null;
             }
             this.puffs.length = 0;
+            this.snowballs.length = 0;
             this.ctx.clearRect(0, 0, this.width, this.height);
         }
 
@@ -736,6 +789,32 @@
 
             this.drawSnowbank(ctx);
 
+            // Arcing snowballs thrown by clicking empty background space
+            for (let i = this.snowballs.length - 1; i >= 0; i--) {
+                const sb = this.snowballs[i];
+                sb.t += dt / sb.duration;
+                if (sb.t >= 1) {
+                    this.spawnSnowballSplat(sb.tx, sb.ty);
+                    this.snowballs.splice(i, 1);
+                    continue;
+                }
+                const u = sb.t;
+                const ease = 1 - Math.pow(1 - u, 2);
+                const x = sb.sx + (sb.tx - sb.sx) * ease;
+                const arc = -Math.sin(u * Math.PI) * 95;
+                const y = sb.sy + (sb.ty - sb.sy) * ease + arc;
+                const r = 9 - u * 4.5;
+
+                const grad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, 0, x, y, r);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.7, '#e8e4da');
+                grad.addColorStop(1, 'rgba(200, 194, 180, 0.75)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
             for (let i = this.puffs.length - 1; i >= 0; i--) {
                 const p = this.puffs[i];
                 p.life += dt;
@@ -743,12 +822,13 @@
                     this.puffs.splice(i, 1);
                     continue;
                 }
-                p.vy += 110 * dt;
+                p.vy += 100 * dt;
                 p.vx *= 0.96;
                 p.x += p.vx * dt;
                 p.y += p.vy * dt;
                 const fade = 1 - p.life / p.maxLife;
-                ctx.fillStyle = `rgba(244, 241, 234, ${(p.alpha * fade).toFixed(3)})`;
+                const rgb = p.gold ? '230, 181, 74' : '244, 241, 234';
+                ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * fade).toFixed(3)})`;
                 ctx.beginPath();
                 ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
                 ctx.fill();
