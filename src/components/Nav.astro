@@ -18,6 +18,12 @@ const isActive = (href: string) =>
     <div class="nav-inner">
         <a href="/" class="mark" aria-label="Marcus Schimizzi — Home">
             <img src="/images/logo.svg" alt="" class="mark-logo" width="22" height="22" aria-hidden="true" />
+            <svg class="santa-hat" viewBox="0 0 36 29" fill="none" aria-hidden="true">
+                <path d="M 4 21 C 7 8 18 2 29 9 C 24 10 23 15 24 21 Z" fill="#eb423b" />
+                <path d="M 6 20 C 10 10 18 5 26 9 C 20 8 13 13 10 20 Z" fill="#ff6b63" opacity="0.35" />
+                <rect x="2.5" y="19" width="23" height="6" rx="3" fill="#f4f1ea" />
+                <circle cx="30.5" cy="11.5" r="3.6" fill="#f4f1ea" />
+            </svg>
             <span>Marcus&nbsp;Schimizzi</span>
         </a>
 
@@ -36,6 +42,24 @@ const isActive = (href: string) =>
             <span class="clock" aria-hidden="true">
                 <span id="nav-clock">CHI</span>
             </span>
+            <button
+                id="holiday-toggle"
+                type="button"
+                class="holiday-toggle"
+                aria-label="Toggle holiday lights and snow"
+                aria-pressed="true"
+                title="Toggle holiday lights and snow"
+            >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                        d="M8 1.5v13M2.37 4.75l11.26 6.5M13.63 4.75l-11.26 6.5M6.2 2.8L8 4.4l1.8-1.6M6.2 13.2L8 11.6l1.8 1.6M2.7 7.1l2.2-.3-.6-2.1M13.3 8.9l-2.2.3.6 2.1M11.1 6.8l2.2.3-.6-2.1M4.9 9.2l-2.2-.3.6 2.1"
+                        stroke="currentColor"
+                        stroke-width="1.15"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    />
+                </svg>
+            </button>
             <button
                 id="menu-btn"
                 type="button"
@@ -89,10 +113,15 @@ const isActive = (href: string) =>
         padding: 1.4rem clamp(1.25rem, 3vw, 3rem);
         max-width: 1440px;
         margin: 0 auto;
+        transition: padding-top 0.35s ease;
+    }
+    :global(html.holiday-active) .nav-inner {
+        padding-top: 2.55rem;
     }
 
     /* MARK */
     .mark {
+        position: relative;
         display: inline-flex;
         align-items: center;
         gap: 0.7rem;
@@ -112,6 +141,25 @@ const isActive = (href: string) =>
         transition: transform 0.5s cubic-bezier(.2,.7,.2,1);
     }
     .mark:hover .mark-logo { transform: rotate(-6deg); }
+    .mark .santa-hat {
+        display: none;
+        position: absolute;
+        width: 22px;
+        height: 18px;
+        top: -11px;
+        left: 4px;
+        pointer-events: none;
+        transform: rotate(10deg);
+        transform-origin: 45% 85%;
+        transition: transform 0.35s cubic-bezier(0.2, 0.85, 0.3, 1.3);
+        z-index: 2;
+    }
+    :global(html.holiday-active) .mark .santa-hat {
+        display: block;
+    }
+    .mark:hover .santa-hat {
+        transform: rotate(18deg) translateY(-1px);
+    }
 
     /* DESKTOP LINKS */
     .nav-links {
@@ -165,6 +213,43 @@ const isActive = (href: string) =>
     }
     @media (min-width: 800px) {
         .clock { display: inline-flex; }
+    }
+
+    .holiday-toggle {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        background: transparent;
+        border: 1px solid var(--rule-strong);
+        border-radius: 0;
+        color: var(--ink-dim);
+        cursor: pointer;
+        transition: color 0.25s ease, border-color 0.25s ease, transform 0.35s cubic-bezier(.2,.7,.2,1);
+    }
+    :global(html.holiday-season) .holiday-toggle {
+        display: inline-flex;
+    }
+    .holiday-toggle[aria-pressed="true"] {
+        color: var(--gold);
+        border-color: rgba(230, 181, 74, 0.35);
+    }
+    .holiday-toggle:hover {
+        color: var(--gold);
+        border-color: var(--gold);
+    }
+    .holiday-toggle:hover svg {
+        transform: rotate(30deg);
+    }
+    .holiday-toggle svg {
+        transition: transform 0.4s cubic-bezier(.2,.7,.2,1);
+    }
+    @media (max-width: 799px) {
+        .holiday-toggle {
+            width: 36px;
+            height: 36px;
+        }
     }
 
     .menu-btn {
@@ -270,4 +355,22 @@ const isActive = (href: string) =>
     }
     tickClock();
     setInterval(tickClock, 30_000);
+
+    function syncHolidayButton() {
+        const toggle = document.getElementById('holiday-toggle');
+        if (!toggle) return;
+        const active = document.documentElement.classList.contains('holiday-active');
+        toggle.setAttribute('aria-pressed', String(active));
+        toggle.setAttribute('title', active ? 'Turn off holiday lights and snow' : 'Turn on holiday lights and snow');
+    }
+
+    document.addEventListener('click', (e) => {
+        const target = e.target as Element | null;
+        if (target?.closest('#holiday-toggle')) {
+            window.dispatchEvent(new CustomEvent('holiday:toggle'));
+        }
+    });
+    window.addEventListener('holiday:change', syncHolidayButton);
+    document.addEventListener('astro:page-load', syncHolidayButton);
+    syncHolidayButton();
 </script>
