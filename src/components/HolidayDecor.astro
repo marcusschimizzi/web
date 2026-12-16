@@ -23,9 +23,8 @@
 
     .holiday-snow {
         position: fixed;
-        inset: 0;
-        width: 100vw;
-        height: 100vh;
+        top: 0;
+        left: 0; /* width/height set from JS to match innerWidth/innerHeight exactly */
         pointer-events: none;
         opacity: 0;
         transition: opacity 1.2s ease;
@@ -51,6 +50,8 @@
     .holiday-decor.is-ready .holiday-lights { opacity: 1; }
     /* Get out of the way of the open mobile menu */
     body.menu-open .holiday-decor.is-ready .holiday-lights { opacity: 0; }
+    /* Dim the near snow and piles along with the page behind the open menu */
+    body.menu-open .holiday-decor.is-ready .holiday-snow-front { opacity: 0.25; }
 
     .holiday-lights .wire {
         fill: none;
@@ -252,6 +253,8 @@
             for (const l of layers) {
                 l.canvas.width = Math.round(w * dpr);
                 l.canvas.height = Math.round(h * dpr);
+                l.canvas.style.width = `${w}px`;
+                l.canvas.style.height = `${h}px`;
                 l.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             }
             const total = Math.min(170, Math.round((w * h) / 11000));
@@ -294,17 +297,33 @@
             }
         };
 
+        // Per-ledge random detail, regenerated whenever the ledge's width changes
+        const decorate = (l: Ledge) => {
+            // Fixed "grains" for the dusting renderer: each appears once the pile reaches it
+            l.dots = [];
+            for (let k = 0; k < l.w / 1.4; k++) {
+                l.dots.push({ o: Math.random() * l.w, u: Math.random(), r: 0.45 + Math.random() * 0.7, a: 0.5 + Math.random() * 0.45 });
+            }
+            // Drips hanging over the edge, for the snow-cap renderer
+            l.drips = [];
+            for (let o = 12 + Math.random() * 30; o < l.w - 12; o += 28 + Math.random() * 70) {
+                l.drips.push({ o, len: 0.35 + Math.random() * 0.75, wid: 4 + Math.random() * 6 });
+            }
+        };
+
         const measure = (l: Ledge) => {
             const r = l.el.getBoundingClientRect();
             l.x = r.left;
             l.y = (l.edge === 'top' ? r.top : r.bottom) + window.scrollY;
             const n = Math.max(0, Math.floor(r.width / BIN));
-            if (n !== l.bins.length) {
+            const resized = n !== l.bins.length;
+            if (resized) {
                 const old = l.bins;
                 l.bins = new Float32Array(n);
                 l.bins.set(old.subarray(0, n));
             }
             l.w = n * BIN;
+            if (resized) decorate(l);
         };
 
         const refreshLedges = (reset: boolean) => {
@@ -322,14 +341,6 @@
                             l.bins[i] = capAt(l, i) * style.startFill * (0.7 + Math.random() * 0.6);
                         }
                         for (let k = 0; k < 40; k++) settle(l);
-                        // Fixed random "grains" for the dusting renderer: each appears once the pile reaches it
-                        for (let k = 0; k < l.w / 1.4; k++) {
-                            l.dots.push({ o: Math.random() * l.w, u: Math.random(), r: 0.45 + Math.random() * 0.7, a: 0.5 + Math.random() * 0.45 });
-                        }
-                        // Drips hanging over the edge, for the snow-cap renderer
-                        for (let o = 12 + Math.random() * 30; o < l.w - 12; o += 28 + Math.random() * 70) {
-                            l.drips.push({ o, len: 0.35 + Math.random() * 0.75, wid: 4 + Math.random() * 6 });
-                        }
                         ledges.push(l);
                     });
                 }
