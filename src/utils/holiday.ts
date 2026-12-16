@@ -44,7 +44,7 @@ export function resolveHolidayState(
     config: HolidayWindow = holiday,
     date: Date = new Date()
 ): HolidayState {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || !config.enabled) {
         return { inSeason: false, active: false };
     }
 

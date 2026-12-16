@@ -177,6 +177,9 @@ const latestPostDate = latestPost?.data.pubDate.toLocaleDateString('en-US', {
     }
 
     .headline {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
         font-family: var(--font-sans);
         font-weight: 500;
         letter-spacing: -0.045em;
