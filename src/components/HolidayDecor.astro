@@ -86,7 +86,7 @@
 
 <script>
     import { holiday } from '@/config';
-    import { isHolidayActive } from '@/utils/holiday';
+    import { isHolidayActive, stickyParam } from '@/utils/holiday';
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const BULB_COLORS = ['#e5484d', '#e6b54a', '#3fa46a', '#4c8fe6', '#f4f1ea'];
@@ -209,9 +209,7 @@
     };
 
     function pileStyle(): PileStyle | null {
-        const param = new URLSearchParams(location.search).get('piles');
-        if (param) sessionStorage.setItem('holiday-piles', param);
-        const name = sessionStorage.getItem('holiday-piles') ?? holiday.piles;
+        const name = stickyParam('piles', 'holiday-piles') ?? holiday.piles;
         return PILE_STYLES[name] ?? null; // 'off' or unknown = no piles
     }
 

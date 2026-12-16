@@ -13,11 +13,23 @@ export function inSeason(start: string, end: string, now = new Date()): boolean 
     return s <= e ? today >= s && today <= e : today >= s || today <= e;
 }
 
-/** ?holiday=on|off forces the decorations for this browser tab (sticky via sessionStorage). */
+/**
+ * Reads a URL preview param and makes it sticky for the tab via sessionStorage.
+ * Storage can throw (blocked by browser policy), so fall back to the URL alone.
+ */
+export function stickyParam(name: string, storageKey: string): string | null {
+    const param = new URLSearchParams(location.search).get(name);
+    try {
+        if (param) sessionStorage.setItem(storageKey, param);
+        return sessionStorage.getItem(storageKey);
+    } catch {
+        return param;
+    }
+}
+
+/** ?holiday=on|off forces the decorations for this browser tab. */
 function previewOverride(): boolean | null {
-    const param = new URLSearchParams(location.search).get('holiday');
-    if (param === 'on' || param === 'off') sessionStorage.setItem('holiday', param);
-    const stored = sessionStorage.getItem('holiday');
+    const stored = stickyParam('holiday', 'holiday');
     return stored === 'on' ? true : stored === 'off' ? false : null;
 }
 
