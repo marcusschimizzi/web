@@ -5,7 +5,7 @@ import ExperienceEntry from '@components/ExperienceEntry.astro';
 
 <PageLayout
     title="Experience | Marcus Schimizzi"
-    description="Software engineer with experience at Qualia, Qualtrics, Ford Motor Company, and freelance web development."
+    description="Software engineer with experience at EventVestor, Qualia, Qualtrics, Ford Motor Company, and freelance web development."
 >
     <div class="page experience">
         <header class="page-header">
@@ -19,11 +19,20 @@ import ExperienceEntry from '@components/ExperienceEntry.astro';
             </div>
             <div class="entries">
                 <ExperienceEntry
+                    institution="EventVestor"
+                    role="Founding AI Engineer"
+                    startDate="June 2026"
+                    endDate="Now"
+                    description="Leading the design and development of AI systems that help EventVestor's financial analysts track corporate events faster and more accurately. Working on a small, embedded AI team to identify automation opportunities across internal workflows while keeping analysts in the loop for high-judgment decisions."
+                    image="/images/eventvestor.png"
+                />
+
+                <ExperienceEntry
                     institution="Qualia"
                     role="Software Engineer"
                     startDate="December 2024"
-                    endDate="Now"
-                    description="Building systems to automate real estate title searches and exams on the Search & Exam team. Full-stack work spanning web scraping, multi-agent orchestration, and prompt engineering."
+                    endDate="May 2026"
+                    description="Built systems to automate real estate title searches and exams on the Search & Exam team. Developed agentic web scrapers to gather property documents from county clerk and appraiser sites, a multi-agent engine to run title exams from distilled industry guidance, and a domain-expert feedback loop to continuously improve agent performance."
                     image="/images/qualia.png"
                 />
 
