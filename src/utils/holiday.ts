@@ -1,66 +1,74 @@
-import { holiday } from '@/config';
+import { holiday, type SeasonId, type SeasonWindow } from '@/config';
 
-export interface HolidayWindow {
+export interface HolidayConfig {
     enabled: boolean;
-    startMonth: number;
-    startDay: number;
-    endMonth: number;
-    endDay: number;
+    seasons: readonly SeasonWindow[];
 }
 
 export const HOLIDAY_STORAGE_KEY = 'holiday-effects';
 
-/**
- * Returns true if `date` falls within the inclusive holiday window
- * (supports year wrap-around, e.g., Dec 1 through Jan 5).
- */
-export function isWithinHolidayWindow(
-    date: Date = new Date(),
-    config: HolidayWindow = holiday
-): boolean {
-    if (!config.enabled) return false;
-    const current = (date.getMonth() + 1) * 100 + date.getDate();
-    const start = config.startMonth * 100 + config.startDay;
-    const end = config.endMonth * 100 + config.endDay;
+const VALID_SEASONS: readonly SeasonId[] = ['christmas', 'newyear', 'winter'];
 
-    if (start <= end) {
-        return current >= start && current <= end;
+function isDateInWindow(date: Date, w: SeasonWindow): boolean {
+    const current = (date.getMonth() + 1) * 100 + date.getDate();
+    const start = w.startMonth * 100 + w.startDay;
+    const end = w.endMonth * 100 + w.endDay;
+    return start <= end
+        ? current >= start && current <= end
+        : current >= start || current <= end;
+}
+
+/**
+ * Returns the first matching seasonal theme for `date`, or `null` if none applies.
+ */
+export function getSeasonForDate(
+    date: Date = new Date(),
+    config: HolidayConfig = holiday
+): SeasonId | null {
+    if (!config.enabled) return null;
+    for (const w of config.seasons) {
+        if (isDateInWindow(date, w)) return w.id;
     }
-    return current >= start || current <= end;
+    return null;
 }
 
 export type HolidayState = {
-    /** Whether we are in the holiday season (or forced via `?holiday=on`), so the toggle UI should be available. */
+    /** Whether we are in a seasonal window (or forced via query param), so the toggle UI is shown. */
     inSeason: boolean;
-    /** Whether holiday effects should currently be rendered. */
+    /** Whether seasonal effects should currently render. */
     active: boolean;
+    /** The active season identifier (or `null` when out of season). */
+    season: SeasonId | null;
 };
 
 /**
- * Evaluates holiday state in the browser, checking URL query override,
+ * Evaluates seasonal state in the browser, checking URL query override,
  * saved user preference in localStorage, and the local calendar date.
  */
 export function resolveHolidayState(
-    config: HolidayWindow = holiday,
+    config: HolidayConfig = holiday,
     date: Date = new Date()
 ): HolidayState {
     if (typeof window === 'undefined' || !config.enabled) {
-        return { inSeason: false, active: false };
+        return { inSeason: false, active: false, season: null };
     }
 
     const params = new URLSearchParams(window.location.search);
-    const param = params.get('holiday')?.toLowerCase();
+    const param = params.get('holiday')?.toLowerCase() ?? '';
+    const dateSeason = getSeasonForDate(date, config);
 
+    if ((VALID_SEASONS as readonly string[]).includes(param)) {
+        return { inSeason: true, active: true, season: param as SeasonId };
+    }
     if (param === 'on' || param === '1' || param === 'true') {
-        return { inSeason: true, active: true };
+        return { inSeason: true, active: true, season: dateSeason ?? 'winter' };
     }
     if (param === 'off' || param === '0' || param === 'false') {
-        return { inSeason: isWithinHolidayWindow(date, config), active: false };
+        return { inSeason: dateSeason !== null, active: false, season: dateSeason };
     }
 
-    const inSeason = isWithinHolidayWindow(date, config);
-    if (!inSeason) {
-        return { inSeason: false, active: false };
+    if (!dateSeason) {
+        return { inSeason: false, active: false, season: null };
     }
 
     let saved: string | null = null;
@@ -73,5 +81,6 @@ export function resolveHolidayState(
     return {
         inSeason: true,
         active: saved !== 'off',
+        season: dateSeason,
     };
 }

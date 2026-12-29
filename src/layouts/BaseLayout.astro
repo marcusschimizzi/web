@@ -51,31 +51,52 @@ const { title, description, image, url, type, publishedTime, tags, technologies,
          <script is:inline define:vars={{ holidayConfig: holiday }}>
              (function () {
                  var root = document.documentElement;
-                 if (!holidayConfig || !holidayConfig.enabled) {
-                     root.classList.remove('holiday-season', 'holiday-active');
+                 if (!holidayConfig || !holidayConfig.enabled || !Array.isArray(holidayConfig.seasons)) {
+                     root.classList.remove('holiday-season', 'holiday-active', 'holiday-has-top', 'holiday-has-drift');
+                     delete root.dataset.season;
                      return;
                  }
                  var params = new URLSearchParams(window.location.search);
                  var param = (params.get('holiday') || '').toLowerCase();
                  var now = new Date();
                  var cur = (now.getMonth() + 1) * 100 + now.getDate();
-                 var start = holidayConfig.startMonth * 100 + holidayConfig.startDay;
-                 var end = holidayConfig.endMonth * 100 + holidayConfig.endDay;
-                 var inWindow = start <= end ? (cur >= start && cur <= end) : (cur >= start || cur <= end);
-                 var inSeason = inWindow || param === 'on' || param === '1' || param === 'true';
+                 var dateSeason = null;
+                 for (var i = 0; i < holidayConfig.seasons.length; i++) {
+                     var w = holidayConfig.seasons[i];
+                     var start = w.startMonth * 100 + w.startDay;
+                     var end = w.endMonth * 100 + w.endDay;
+                     var hit = start <= end ? (cur >= start && cur <= end) : (cur >= start || cur <= end);
+                     if (hit) { dateSeason = w.id; break; }
+                 }
+                 var valid = { christmas: 1, newyear: 1, winter: 1 };
+                 var season = dateSeason;
+                 var inSeason = dateSeason !== null;
                  var active = false;
-                 if (inSeason) {
+                 if (valid[param]) {
+                     season = param;
+                     inSeason = true;
                      active = true;
-                     if (param === 'off' || param === '0' || param === 'false') {
-                         active = false;
-                     } else if (param !== 'on' && param !== '1' && param !== 'true') {
-                         try {
-                             active = window.localStorage.getItem('holiday-effects') !== 'off';
-                         } catch (e) {}
-                     }
+                 } else if (param === 'on' || param === '1' || param === 'true') {
+                     season = dateSeason || 'winter';
+                     inSeason = true;
+                     active = true;
+                 } else if (param === 'off' || param === '0' || param === 'false') {
+                     active = false;
+                 } else if (inSeason) {
+                     active = true;
+                     try {
+                         active = window.localStorage.getItem('holiday-effects') !== 'off';
+                     } catch (e) {}
                  }
                  root.classList.toggle('holiday-season', inSeason);
                  root.classList.toggle('holiday-active', active);
+                 root.classList.toggle('holiday-has-top', active && (season === 'christmas' || season === 'newyear'));
+                 root.classList.toggle('holiday-has-drift', active && (season === 'christmas' || season === 'winter'));
+                 if (active && season) {
+                     root.dataset.season = season;
+                 } else {
+                     delete root.dataset.season;
+                 }
              })();
          </script>
          <script src="https://cdn.usefathom.com/script.js" data-site="FOJEAWOJ" data-spa="auto" defer></script>
