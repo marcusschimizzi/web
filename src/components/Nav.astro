@@ -24,6 +24,11 @@ const isActive = (href: string) =>
                 <rect x="2.5" y="19" width="23" height="6" rx="3" fill="#f4f1ea" />
                 <circle cx="30.5" cy="11.5" r="3.6" fill="#f4f1ea" />
             </svg>
+            <svg class="party-hat" viewBox="0 0 32 28" fill="none" aria-hidden="true">
+                <path d="M 5 24 L 18 3 L 26 24 Z" fill="#e6b54a" stroke="#fff6d6" stroke-width="0.9" />
+                <path d="M 9 18 L 22 14 M 12 12 L 20 10" stroke="#050505" stroke-width="1.2" opacity="0.45" />
+                <circle cx="18" cy="3" r="2.6" fill="#f4f1ea" />
+            </svg>
             <span>Marcus&nbsp;Schimizzi</span>
         </a>
 
@@ -115,7 +120,7 @@ const isActive = (href: string) =>
         margin: 0 auto;
         transition: padding-top 0.35s ease;
     }
-    :global(html.holiday-active) .nav-inner {
+    :global(html.holiday-has-top) .nav-inner {
         padding-top: 2.55rem;
     }
 
@@ -141,7 +146,8 @@ const isActive = (href: string) =>
         transition: transform 0.5s cubic-bezier(.2,.7,.2,1);
     }
     .mark:hover .mark-logo { transform: rotate(-6deg); }
-    .mark .santa-hat {
+    .mark .santa-hat,
+    .mark .party-hat {
         display: none;
         position: absolute;
         width: 22px;
@@ -154,10 +160,12 @@ const isActive = (href: string) =>
         transition: transform 0.35s cubic-bezier(0.2, 0.85, 0.3, 1.3);
         z-index: 2;
     }
-    :global(html.holiday-active) .mark .santa-hat {
+    :global(html.holiday-active[data-season="christmas"]) .mark .santa-hat,
+    :global(html.holiday-active[data-season="newyear"]) .mark .party-hat {
         display: block;
     }
-    .mark:hover .santa-hat {
+    .mark:hover .santa-hat,
+    .mark:hover .party-hat {
         transform: rotate(18deg) translateY(-1px);
     }
 
@@ -361,7 +369,7 @@ const isActive = (href: string) =>
         if (!toggle) return;
         const active = document.documentElement.classList.contains('holiday-active');
         toggle.setAttribute('aria-pressed', String(active));
-        toggle.setAttribute('title', active ? 'Turn off holiday lights and snow' : 'Turn on holiday lights and snow');
+        toggle.setAttribute('title', active ? 'Turn off seasonal effects' : 'Turn on seasonal effects');
     }
 
     document.addEventListener('click', (e) => {

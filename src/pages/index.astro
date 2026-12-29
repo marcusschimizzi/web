@@ -39,7 +39,7 @@ const latestPostDate = latestPost?.data.pubDate.toLocaleDateString('en-US', {
                     <span class="line"><span>Software</span></span>
                     <span class="line"><span>engineer</span></span>
                     <span class="line"><span>building</span></span>
-                    <span class="line"><span><em id="rotor" data-words="creative,delightful,useful,considered,reliable,thoughtful,durable" data-holiday-words="festive,merry,cozy,jolly">reliable</em> things.</span></span>
+                    <span class="line"><span><em id="rotor" data-words="creative,delightful,useful,considered,reliable,thoughtful,durable" data-christmas-words="festive,merry,cozy,jolly" data-newyear-words="sparkling,bold,fresh,bright">reliable</em> things.</span></span>
                 </h1>
 
                 <Epithets />
@@ -139,8 +139,14 @@ const latestPostDate = latestPost?.data.pubDate.toLocaleDateString('en-US', {
     function pickRotorWord() {
         const el = document.getElementById('rotor');
         if (!el) return;
-        const holidayOn = document.documentElement.classList.contains('holiday-active');
-        const source = holidayOn && el.dataset.holidayWords ? el.dataset.holidayWords : (el.dataset.words || '');
+        const root = document.documentElement;
+        const season = root.classList.contains('holiday-active') ? root.dataset.season : undefined;
+        let source = el.dataset.words || '';
+        if (season === 'christmas' && el.dataset.christmasWords) {
+            source = el.dataset.christmasWords;
+        } else if (season === 'newyear' && el.dataset.newyearWords) {
+            source = el.dataset.newyearWords;
+        }
         const words = source.split(',').map(w => w.trim()).filter(Boolean);
         if (words.length < 2) return;
         const word = words[Math.floor(Math.random() * words.length)];

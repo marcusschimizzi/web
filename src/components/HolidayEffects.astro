@@ -9,6 +9,10 @@
 >
     <canvas id="holiday-snow" class="holiday-snow"></canvas>
     <div id="holiday-lights" class="holiday-lights"></div>
+    <div id="ny-ribbon" class="ny-ribbon" hidden>
+        <span class="ny-dot"></span>
+        <span id="ny-ribbon-text">HAPPY NEW YEAR</span>
+    </div>
 </div>
 
 <style is:global>
@@ -50,7 +54,7 @@
         transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
     }
 
-    html.holiday-active .holiday-lights {
+    html.holiday-active[data-season="christmas"] .holiday-lights {
         opacity: 1;
         transform: translateY(0);
     }
@@ -61,7 +65,7 @@
         height: 70px;
     }
 
-    /* Alternating Chase: smooth even/odd crossfade */
+    /* Christmas Alternating Chase: smooth even/odd crossfade */
     .holiday-bulb .bulb-glow {
         animation: holiday-chase-glow 2.4s ease-in-out var(--chase-delay, 0s) infinite;
     }
@@ -82,6 +86,55 @@
         100% { opacity: 1; }
     }
 
+    /* New Year's editorial countdown / celebration ribbon */
+    .ny-ribbon {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 28px;
+        z-index: 56;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.6rem;
+        background: linear-gradient(90deg, rgba(5, 5, 5, 0.94), rgba(26, 21, 10, 0.96) 50%, rgba(5, 5, 5, 0.94));
+        border-bottom: 1px solid rgba(230, 181, 74, 0.28);
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--gold);
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(-100%);
+        transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    html.holiday-active[data-season="newyear"] .ny-ribbon {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .ny-ribbon[hidden] {
+        display: none;
+    }
+
+    .ny-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--gold);
+        box-shadow: 0 0 8px var(--gold);
+        animation: ny-dot-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes ny-dot-pulse {
+        0%, 100% { opacity: 0.4; }
+        50% { opacity: 1; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .holiday-snow {
             display: none !important;
@@ -93,6 +146,9 @@
         .holiday-bulb .bulb-glass {
             animation: none !important;
             opacity: 0.92 !important;
+        }
+        .ny-dot {
+            animation: none !important;
         }
     }
 </style>
@@ -110,7 +166,7 @@
         glow: string;
     }
 
-    // Classic C9 jewel tones for vintage G40 filament globes
+    // Classic C9 jewel tones for vintage G40 filament globes (Christmas season)
     const C9_PALETTE: BulbColor[] = [
         { id: 'ruby',    core: '#ffd6d4', mid: '#eb423b', edge: '#a81b15', glow: '#e63932' },
         { id: 'cobalt',  core: '#d6e9ff', mid: '#458ef5', edge: '#1b50a8', glow: '#3882eb' },
@@ -132,7 +188,7 @@
         return el;
     }
 
-    function buildLightsSvg(container: HTMLElement) {
+    function buildChristmasLightsSvg(container: HTMLElement) {
         const width = Math.max(window.innerWidth, 320);
         const height = 70;
         const swags = Math.max(2, Math.round(width / 250));
@@ -225,7 +281,6 @@
                 );
                 glowLayer.appendChild(glowGroup);
 
-                // Retro G40 socket, spherical glass globe, inner filament loop, and specular highlight
                 const bulbGroup = createSvgEl('g', { class: 'holiday-bulb', transform: xform, style: styleVars });
                 bulbGroup.appendChild(
                     createSvgEl('rect', {
@@ -306,6 +361,17 @@
         crystal: boolean;
     }
 
+    interface Bubble {
+        x: number;
+        y: number;
+        vx: number;
+        vy: number;
+        radius: number;
+        phase: number;
+        opacity: number;
+        gold: boolean;
+    }
+
     interface PuffParticle {
         x: number;
         y: number;
@@ -316,6 +382,11 @@
         life: number;
         maxLife: number;
         gold?: boolean;
+        confetti?: boolean;
+        color?: string;
+        rot?: number;
+        rotSpeed?: number;
+        phase?: number;
     }
 
     interface Snowball {
@@ -327,10 +398,12 @@
         duration: number;
     }
 
-    class SnowRenderer {
+    class SeasonalRenderer {
         private canvas: HTMLCanvasElement;
         private ctx: CanvasRenderingContext2D;
+        private mode: 'snow' | 'newyear' = 'snow';
         private flakes: Flake[] = [];
+        private bubbles: Bubble[] = [];
         private puffs: PuffParticle[] = [];
         private snowballs: Snowball[] = [];
         private width = 0;
@@ -349,11 +422,79 @@
         constructor(canvas: HTMLCanvasElement) {
             this.canvas = canvas;
             const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('Could not initialize 2D context for snowfall');
+            if (!ctx) throw new Error('Could not initialize 2D context for seasonal effects');
             this.ctx = ctx;
             this.resize();
             window.addEventListener('mousemove', this.handleMouseMove, { passive: true });
             document.addEventListener('click', this.handleClick);
+        }
+
+        setMode(mode: 'snow' | 'newyear') {
+            if (this.mode === mode) return;
+            this.mode = mode;
+            this.puffs.length = 0;
+            this.snowballs.length = 0;
+            if (mode === 'newyear') {
+                this.bubbles = [];
+                this.syncBubbles();
+            }
+            this.ctx.clearRect(0, 0, this.width, this.height);
+        }
+
+        private popChampagne(x: number, y: number) {
+            const palette = ['#e6b54a', '#f5d47a', '#f4f1ea', '#c99324', '#fff6d6'];
+            for (let i = 0; i < 36; i++) {
+                if (this.puffs.length >= 130) break;
+                const a = -Math.PI * 0.95 + Math.random() * Math.PI * 0.9;
+                const spd = 85 + Math.random() * 190;
+                this.puffs.push({
+                    x,
+                    y,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd - 45,
+                    radius: 3.4 + Math.random() * 4.2,
+                    alpha: 0.95,
+                    life: 0,
+                    maxLife: 1.5 + Math.random() * 1.1,
+                    confetti: true,
+                    color: palette[i % palette.length],
+                    rot: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 9,
+                    phase: Math.random() * Math.PI * 2,
+                });
+            }
+        }
+
+        private createBubble(): Bubble {
+            return {
+                x: Math.random() * this.width,
+                y: Math.random() * this.height,
+                vx: (Math.random() - 0.5) * 8,
+                vy: -(22 + Math.random() * 44),
+                radius: 1.3 + Math.random() * 3.1,
+                phase: Math.random() * Math.PI * 2,
+                opacity: 0.18 + Math.random() * 0.42,
+                gold: Math.random() < 0.72,
+            };
+        }
+
+        private syncBubbles(prevWidth = 0, prevHeight = 0) {
+            const target = Math.round(Math.min(76, Math.max(36, (this.width * this.height) / 18000)));
+            if (prevWidth > 0 && prevHeight > 0) {
+                const scaleX = this.width / prevWidth;
+                const scaleY = this.height / prevHeight;
+                for (const b of this.bubbles) {
+                    b.x *= scaleX;
+                    b.y *= scaleY;
+                }
+            }
+            if (this.bubbles.length < target) {
+                while (this.bubbles.length < target) {
+                    this.bubbles.push(this.createBubble());
+                }
+            } else if (this.bubbles.length > target) {
+                this.bubbles.length = target;
+            }
         }
 
         private buildPileCap(binCount: number) {
@@ -390,6 +531,8 @@
         }
 
         resize() {
+            const prevWidth = this.width;
+            const prevHeight = this.height;
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             this.width = window.innerWidth;
             this.height = window.innerHeight;
@@ -408,6 +551,10 @@
                 }
             } else if (this.flakes.length > targetCount) {
                 this.flakes.length = targetCount;
+            }
+
+            if (this.mode === 'newyear' || this.bubbles.length > 0) {
+                this.syncBubbles(prevWidth, prevHeight);
             }
         }
 
@@ -459,7 +606,7 @@
         }
 
         private handleMouseMove = (e: MouseEvent) => {
-            if (!this.running || this.pile.length === 0) return;
+            if (!this.running || this.mode !== 'snow' || this.pile.length === 0) return;
             const x = e.clientX;
             const y = e.clientY;
             const surfaceY = this.height - this.getPileHeight(x);
@@ -508,6 +655,11 @@
             if (!target) return;
             if (target.closest('a, button, input, textarea, select, label, summary, nav, #menu-scrim')) return;
             if (window.getSelection()?.toString()) return;
+
+            if (this.mode === 'newyear') {
+                this.popChampagne(e.clientX, e.clientY);
+                return;
+            }
 
             const sx = this.width * 0.5 + (e.clientX - this.width * 0.5) * 0.35;
             const sy = this.height + 10;
@@ -583,7 +735,6 @@
             const step = this.binSize;
             const mirrorIdx = (idx: number) => (idx < len ? idx : Math.max(0, 2 * (len - 1) - idx));
 
-            // Soft layered background ridge
             ctx.beginPath();
             ctx.moveTo(0, h);
             const backOffset = Math.max(4, Math.round(len * 0.04));
@@ -598,8 +749,7 @@
                     const prevX = (i - 1) * step;
                     const prevSrc = mirrorIdx(i - 1 + backOffset);
                     const prevBh = this.pile[prevSrc] * 0.72 + (this.pile[i - 1] > 1.5 ? 2.2 : 0);
-                    const prevY = h - prevBh;
-                    ctx.quadraticCurveTo(prevX, prevY, (prevX + px) * 0.5, (prevY + py) * 0.5);
+                    ctx.quadraticCurveTo(prevX, h - prevBh, (prevX + px) * 0.5, (h - prevBh + py) * 0.5);
                 }
             }
             ctx.lineTo(this.width, h);
@@ -611,7 +761,6 @@
             ctx.fillStyle = backGrad;
             ctx.fill();
 
-            // Main foreground rolling snowbank
             ctx.beginPath();
             ctx.moveTo(0, h);
             ctx.lineTo(0, h - this.pile[0]);
@@ -633,7 +782,6 @@
             ctx.fillStyle = frontGrad;
             ctx.fill();
 
-            // Luminous top crest rim
             ctx.beginPath();
             ctx.moveTo(0, h - this.pile[0]);
             for (let i = 1; i < len; i++) {
@@ -648,7 +796,6 @@
             ctx.lineWidth = 1.1;
             ctx.stroke();
 
-            // Subtle resting crest glints
             if (maxH > 4) {
                 for (let i = 6; i < len - 6; i += 17) {
                     const ph = this.pile[i];
@@ -745,74 +892,97 @@
             const ctx = this.ctx;
             ctx.clearRect(0, 0, this.width, this.height);
 
-            const wind = Math.sin(this.elapsed * 0.22) * 12 + Math.sin(this.elapsed * 0.09) * 7;
-
-            for (const f of this.flakes) {
-                const sway = Math.cos(this.elapsed * f.swayFreq + f.phase) * f.swayAmp;
-                const layerWindFactor = f.layer === 0 ? 0.45 : f.layer === 1 ? 0.85 : 1.2;
-
-                f.y += f.speedY * dt;
-                f.x += (f.driftX + wind * layerWindFactor + sway * 0.35) * dt;
-                f.rotation += f.rotSpeed * dt;
-
-                const margin = f.radius * 3 + 6;
-                if (f.x > this.width + margin) {
-                    f.x = -margin;
-                } else if (f.x < -margin) {
-                    f.x = this.width + margin;
-                }
-
-                const surfaceY = this.height - this.getPileHeight(f.x);
-                if (f.y + f.radius >= surfaceY) {
-                    this.depositSnow(f.x, f.radius, f.layer);
-                    f.y = -margin;
-                    f.x = Math.random() * this.width;
-                    continue;
-                }
-
-                const rgb = f.goldTint ? '230, 181, 74' : '244, 241, 234';
-
-                if (f.crystal) {
-                    this.drawCrystalFlake(ctx, f.x, f.y, f.radius, f.rotation, `rgba(${rgb}, ${f.opacity})`);
-                } else {
-                    ctx.fillStyle = `rgba(${rgb}, ${f.opacity})`;
+            if (this.mode === 'newyear') {
+                for (const b of this.bubbles) {
+                    b.y += b.vy * dt;
+                    b.x += (b.vx + Math.sin(this.elapsed * 1.6 + b.phase) * 10) * dt;
+                    if (b.y < -10) {
+                        b.y = this.height + 10;
+                        b.x = Math.random() * this.width;
+                    }
+                    const margin = b.radius + 10;
+                    if (b.x > this.width + margin) {
+                        b.x = -margin;
+                    } else if (b.x < -margin) {
+                        b.x = this.width + margin;
+                    }
+                    const rgb = b.gold ? '230, 181, 74' : '244, 241, 234';
+                    ctx.strokeStyle = `rgba(${rgb}, ${b.opacity})`;
+                    ctx.lineWidth = 0.9;
                     ctx.beginPath();
-                    ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+                    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.fillStyle = `rgba(${rgb}, ${(b.opacity * 0.3).toFixed(3)})`;
                     ctx.fill();
                 }
-            }
+            } else {
+                const wind = Math.sin(this.elapsed * 0.22) * 12 + Math.sin(this.elapsed * 0.09) * 7;
 
-            if (this.relaxAccum >= 0.08) {
-                this.relaxPile();
-                this.relaxAccum = 0;
-            }
+                for (const f of this.flakes) {
+                    const sway = Math.cos(this.elapsed * f.swayFreq + f.phase) * f.swayAmp;
+                    const layerWindFactor = f.layer === 0 ? 0.45 : f.layer === 1 ? 0.85 : 1.2;
 
-            this.drawSnowbank(ctx);
+                    f.y += f.speedY * dt;
+                    f.x += (f.driftX + wind * layerWindFactor + sway * 0.35) * dt;
+                    f.rotation += f.rotSpeed * dt;
 
-            // Arcing snowballs thrown by clicking empty background space
-            for (let i = this.snowballs.length - 1; i >= 0; i--) {
-                const sb = this.snowballs[i];
-                sb.t += dt / sb.duration;
-                if (sb.t >= 1) {
-                    this.spawnSnowballSplat(sb.tx, sb.ty);
-                    this.snowballs.splice(i, 1);
-                    continue;
+                    const margin = f.radius * 3 + 6;
+                    if (f.x > this.width + margin) {
+                        f.x = -margin;
+                    } else if (f.x < -margin) {
+                        f.x = this.width + margin;
+                    }
+
+                    const surfaceY = this.height - this.getPileHeight(f.x);
+                    if (f.y + f.radius >= surfaceY) {
+                        this.depositSnow(f.x, f.radius, f.layer);
+                        f.y = -margin;
+                        f.x = Math.random() * this.width;
+                        continue;
+                    }
+
+                    const rgb = f.goldTint ? '230, 181, 74' : '244, 241, 234';
+                    if (f.crystal) {
+                        this.drawCrystalFlake(ctx, f.x, f.y, f.radius, f.rotation, `rgba(${rgb}, ${f.opacity})`);
+                    } else {
+                        ctx.fillStyle = `rgba(${rgb}, ${f.opacity})`;
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
                 }
-                const u = sb.t;
-                const ease = 1 - Math.pow(1 - u, 2);
-                const x = sb.sx + (sb.tx - sb.sx) * ease;
-                const arc = -Math.sin(u * Math.PI) * 95;
-                const y = sb.sy + (sb.ty - sb.sy) * ease + arc;
-                const r = 9 - u * 4.5;
 
-                const grad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, 0, x, y, r);
-                grad.addColorStop(0, '#ffffff');
-                grad.addColorStop(0.7, '#e8e4da');
-                grad.addColorStop(1, 'rgba(200, 194, 180, 0.75)');
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fill();
+                if (this.relaxAccum >= 0.08) {
+                    this.relaxPile();
+                    this.relaxAccum = 0;
+                }
+
+                this.drawSnowbank(ctx);
+
+                for (let i = this.snowballs.length - 1; i >= 0; i--) {
+                    const sb = this.snowballs[i];
+                    sb.t += dt / sb.duration;
+                    if (sb.t >= 1) {
+                        this.spawnSnowballSplat(sb.tx, sb.ty);
+                        this.snowballs.splice(i, 1);
+                        continue;
+                    }
+                    const u = sb.t;
+                    const ease = 1 - Math.pow(1 - u, 2);
+                    const x = sb.sx + (sb.tx - sb.sx) * ease;
+                    const arc = -Math.sin(u * Math.PI) * 95;
+                    const y = sb.sy + (sb.ty - sb.sy) * ease + arc;
+                    const r = 9 - u * 4.5;
+
+                    const grad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, 0, x, y, r);
+                    grad.addColorStop(0, '#ffffff');
+                    grad.addColorStop(0.7, '#e8e4da');
+                    grad.addColorStop(1, 'rgba(200, 194, 180, 0.75)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
             }
 
             for (let i = this.puffs.length - 1; i >= 0; i--) {
@@ -822,16 +992,33 @@
                     this.puffs.splice(i, 1);
                     continue;
                 }
-                p.vy += 100 * dt;
-                p.vx *= 0.96;
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
                 const fade = 1 - p.life / p.maxLife;
-                const rgb = p.gold ? '230, 181, 74' : '244, 241, 234';
-                ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * fade).toFixed(3)})`;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-                ctx.fill();
+                if (p.confetti) {
+                    p.vy += 120 * dt;
+                    p.vx *= Math.pow(0.22, dt);
+                    p.vx += Math.sin(this.elapsed * 5 + (p.phase ?? 0)) * 26 * dt;
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.rot = (p.rot ?? 0) + (p.rotSpeed ?? 0) * dt;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot);
+                    ctx.scale(1, Math.cos(this.elapsed * 9 + (p.phase ?? 0)));
+                    ctx.globalAlpha = fade;
+                    ctx.fillStyle = p.color ?? '#e6b54a';
+                    ctx.fillRect(-p.radius, -p.radius * 0.4, p.radius * 2, p.radius * 0.8);
+                    ctx.restore();
+                } else {
+                    p.vy += 100 * dt;
+                    p.vx *= 0.96;
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    const rgb = p.gold ? '230, 181, 74' : '244, 241, 234';
+                    ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * fade).toFixed(3)})`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
             }
 
             this.rafId = requestAnimationFrame(this.tick);
@@ -845,34 +1032,95 @@
 
         const canvas = document.getElementById('holiday-snow') as HTMLCanvasElement | null;
         const lightsEl = document.getElementById('holiday-lights');
+        const nyRibbon = document.getElementById('ny-ribbon');
+        const nyText = document.getElementById('ny-ribbon-text');
         if (!canvas || !lightsEl) return;
 
-        let snow: SnowRenderer | null = null;
+        let renderer: SeasonalRenderer | null = null;
         let state = resolveHolidayState();
         let lightsRenderedWidth = 0;
+        let nyTimerId: number | null = null;
+
+        function updateNyRibbonText() {
+            if (!nyRibbon || !nyText) return;
+            const show = state.inSeason && state.active && state.season === 'newyear';
+            nyRibbon.hidden = !show;
+            if (!show) return;
+
+            const now = new Date();
+            if (now.getMonth() === 0 && now.getDate() === 1) {
+                nyText.textContent = `WELCOME ${now.getFullYear()} · HAPPY NEW YEAR`;
+            } else {
+                const nextYear = now.getFullYear() + 1;
+                const target = new Date(nextYear, 0, 1, 0, 0, 0);
+                const diff = Math.max(0, target.getTime() - now.getTime());
+                const d = Math.floor(diff / 86_400_000);
+                const h = Math.floor((diff % 86_400_000) / 3_600_000);
+                const m = Math.floor((diff % 3_600_000) / 60_000);
+                const s = Math.floor((diff % 60_000) / 1000);
+                const pad = (n: number) => String(n).padStart(2, '0');
+                nyText.textContent = d > 0
+                    ? `COUNTING DOWN TO ${nextYear} · ${d}d ${pad(h)}:${pad(m)}:${pad(s)}`
+                    : `COUNTING DOWN TO ${nextYear} · ${pad(h)}:${pad(m)}:${pad(s)}`;
+            }
+        }
+
+        function syncNyTimer() {
+            const shouldTick = state.inSeason && state.active && state.season === 'newyear' && !document.hidden;
+            if (shouldTick && nyTimerId === null) {
+                updateNyRibbonText();
+                nyTimerId = window.setInterval(updateNyRibbonText, 1000);
+            } else if (!shouldTick && nyTimerId !== null) {
+                window.clearInterval(nyTimerId);
+                nyTimerId = null;
+            }
+        }
 
         function syncRootClasses() {
             const root = document.documentElement;
+            const active = state.inSeason && state.active && state.season !== null;
+
             root.classList.toggle('holiday-season', state.inSeason);
-            root.classList.toggle('holiday-active', state.active);
+            root.classList.toggle('holiday-active', active);
+            root.classList.toggle('holiday-has-top', active && (state.season === 'christmas' || state.season === 'newyear'));
+            root.classList.toggle('holiday-has-drift', active && (state.season === 'christmas' || state.season === 'winter'));
+
+            if (active && state.season) {
+                root.dataset.season = state.season;
+            } else {
+                delete root.dataset.season;
+            }
         }
 
         function syncEffects(notify = true) {
             syncRootClasses();
+            updateNyRibbonText();
+            syncNyTimer();
 
-            if (state.inSeason && state.active) {
-                if (lightsEl && (lightsEl.childElementCount === 0 || Math.abs(window.innerWidth - lightsRenderedWidth) > 24)) {
-                    buildLightsSvg(lightsEl);
-                    lightsRenderedWidth = window.innerWidth;
+            if (state.inSeason && state.active && state.season) {
+                if (state.season === 'christmas') {
+                    if (lightsEl && (lightsEl.childElementCount === 0 || Math.abs(window.innerWidth - lightsRenderedWidth) > 24)) {
+                        buildChristmasLightsSvg(lightsEl);
+                        lightsRenderedWidth = window.innerWidth;
+                    }
+                } else if (lightsEl && lightsEl.childElementCount > 0) {
+                    lightsEl.replaceChildren();
+                    lightsRenderedWidth = 0;
                 }
-                if (!snow && canvas) {
-                    snow = new SnowRenderer(canvas);
+
+                if (!renderer && canvas) {
+                    renderer = new SeasonalRenderer(canvas);
                 }
+                renderer?.setMode(state.season === 'newyear' ? 'newyear' : 'snow');
                 if (!document.hidden) {
-                    snow?.start();
+                    renderer?.start();
                 }
             } else {
-                snow?.stop();
+                renderer?.stop();
+                if (lightsEl && lightsEl.childElementCount > 0) {
+                    lightsEl.replaceChildren();
+                    lightsRenderedWidth = 0;
+                }
             }
 
             if (notify) {
@@ -895,37 +1143,41 @@
 
         document.addEventListener('astro:after-swap', () => {
             const nextState = resolveHolidayState();
-            const changed = nextState.inSeason !== state.inSeason || nextState.active !== state.active;
+            const changed =
+                nextState.inSeason !== state.inSeason ||
+                nextState.active !== state.active ||
+                nextState.season !== state.season;
             state = nextState;
             syncEffects(changed);
         });
 
         document.addEventListener('visibilitychange', () => {
+            syncNyTimer();
             if (!state.active) return;
             if (document.hidden) {
-                snow?.stop();
+                renderer?.stop();
             } else {
-                snow?.start();
+                renderer?.start();
             }
         });
 
         const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
         reducedMotionQuery.addEventListener('change', (e) => {
             if (e.matches) {
-                snow?.stop();
+                renderer?.stop();
             } else if (state.active && !document.hidden) {
-                snow?.start();
+                renderer?.start();
             }
         });
 
         let resizeTimer: number | undefined;
         window.addEventListener('resize', () => {
             if (!state.inSeason) return;
-            snow?.resize();
+            renderer?.resize();
             window.clearTimeout(resizeTimer);
             resizeTimer = window.setTimeout(() => {
-                if (state.active && lightsEl && Math.abs(window.innerWidth - lightsRenderedWidth) > 24) {
-                    buildLightsSvg(lightsEl);
+                if (state.active && state.season === 'christmas' && lightsEl && Math.abs(window.innerWidth - lightsRenderedWidth) > 24) {
+                    buildChristmasLightsSvg(lightsEl);
                     lightsRenderedWidth = window.innerWidth;
                 }
             }, 150);
