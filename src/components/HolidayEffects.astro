@@ -484,8 +484,8 @@
                 const scaleX = this.width / prevWidth;
                 const scaleY = this.height / prevHeight;
                 for (const b of this.bubbles) {
-                    b.x = Math.max(0, Math.min(this.width, b.x * scaleX));
-                    b.y = Math.max(0, Math.min(this.height, b.y * scaleY));
+                    b.x *= scaleX;
+                    b.y *= scaleY;
                 }
             }
             if (this.bubbles.length < target) {
@@ -899,6 +899,12 @@
                     if (b.y < -10) {
                         b.y = this.height + 10;
                         b.x = Math.random() * this.width;
+                    }
+                    const margin = b.radius + 10;
+                    if (b.x > this.width + margin) {
+                        b.x = -margin;
+                    } else if (b.x < -margin) {
+                        b.x = this.width + margin;
                     }
                     const rgb = b.gold ? '230, 181, 74' : '244, 241, 234';
                     ctx.strokeStyle = `rgba(${rgb}, ${b.opacity})`;
